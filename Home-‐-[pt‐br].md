@@ -85,10 +85,6 @@ Endpoints atuais (exemplos):
 
 Formato de resposta: ViewModel (acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/view/ViewModel.java). Presenters escrevem diretamente no HttpServletResponse.
 
-Recomendações:
-- Migrar para DTOs via `@RequestBody` com `@Valid`.
-- Retornar `ResponseEntity` do controller para clareza em status e headers (e.g., 201 Created).
-
 ---
 
 ## Persistência e Infraestrutura
@@ -106,22 +102,6 @@ Recomendações:
 - TransactionImpl e ReadOnlyTransactionImpl usam @Transactional (infração jpa module).
 - Uso de pessimistic locking para operações de escrita críticas (findByNumberForUpdate).
 - Conceito: garantir atomicidade nas atualizações de saldo em alto throughput.
-
-Boas práticas:
-- Testar cenários concorrentes com integração (H2 ou teste contêiner).
-- Evitar longas transações; manter operações pequenas e idempotentes quando possível.
-
----
-
-## Validação e Tratamento de Erros (recomendações)
-Observações atuais:
-- Controllers aceitam parametros via @RequestParam e não aplicam validação Bean Validation completa.
-- Presenters escrevem diretamente no HttpServletResponse e BasePresenter relança RuntimeException em IOExceptions.
-
-Sugestões:
-- Criar DTOs com javax.validation (jakarta.validation) — ex.: CreateAccountDto { @NotBlank accountNumber } / AmountDto { @NotNull @DecimalMin("0.01") BigDecimal amount }.
-- Usar `@Valid` nos controllers e `@ControllerAdvice` para mapear erros de validação/exceções de negócio para respostas HTTP consistentes.
-- Evitar relançar RuntimeException em camadas web; logar e retornar 500 com mensagem amigável.
 
 ---
 
