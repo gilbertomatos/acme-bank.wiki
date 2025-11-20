@@ -85,10 +85,6 @@ Current endpoints:
 
 Responses use a ViewModel and presenters write directly to HttpServletResponse.
 
-Recommendations:
-- Migrate to DTOs with `@RequestBody` + `@Valid`.
-- Prefer controllers returning `ResponseEntity` for clear status handling (e.g., 201 Created).
-
 ---
 
 ## Persistence & Infrastructure
@@ -105,22 +101,6 @@ Recommendations:
 - Pessimistic locking is used for critical write operations (findByNumberForUpdate).
 - Design goal: maintain atomicity for balance updates under high concurrency.
 
-Best practices:
-- Keep transactions short.
-- Add concurrency integration tests (H2 or testcontainers).
-- Consider optimistic strategies for high-contention scenarios if required.
-
----
-
-## Validation & Error Handling (recommendations)
-Current observations:
-- Controllers use `@RequestParam` and lack full bean validation.
-- Presenters write responses directly and BasePresenter may rethrow RuntimeException on IO errors.
-
-Suggestions:
-- Create DTOs with jakarta.validation annotations (e.g., `@NotBlank`, `@NotNull`, `@DecimalMin`).
-- Use `@Valid` in controllers and a `@ControllerAdvice` to map validation/business exceptions to consistent HTTP responses.
-- Avoid rethrowing raw RuntimeExceptions in web adapters; log and return 500 with friendly message.
 
 ---
 
