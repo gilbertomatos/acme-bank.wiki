@@ -1,88 +1,79 @@
-**[en-us]**
----
-
-
-
----
-**[pt-br]**
----
-
-## Sumário
-- Visão Geral
-- Arquitetura & Módulos
-- Camadas e Responsabilidades
-- Modelos de Domínio
-- Casos de Uso (Use Cases)
-- API REST (endpoints)
-- Persistência e Infraestrutura
-- Transações e Concorrência
-- Validação e Tratamento de Erros (recomendações)
-- Execução e Build
-- Testes
-- Contribuição
-- Licença
-- Links rápidos
+## Table of Contents
+- Overview
+- Architecture & Modules
+- Layers and Responsibilities
+- Domain Models
+- Use Cases
+- REST API (endpoints)
+- Persistence & Infrastructure
+- Transactions & Concurrency
+- Validation & Error Handling (recommendations)
+- Build & Run
+- Tests
+- Contribution
+- License
+- Quick Links
 
 ---
 
-## Visão Geral
-Acme Bank é um exemplo de sistema bancário que demonstra princípios de Clean Architecture usando Java 21, Spring Boot e Spring Data JPA. Oferece operações básicas: criação de conta, depósito, saque e extrato. Projetado para consistência transacional e segurança em cenários concorrentes.
+## Overview
+Acme Bank is a sample banking system demonstrating Clean Architecture principles using Java 21, Spring Boot and Spring Data JPA. It supports basic operations: account creation, deposit, withdraw and statement. Designed for transactional consistency and safety under concurrent access.
 
 ---
 
-## Arquitetura & Módulos
-O projeto é modularizado com Maven e segue separação em camadas (ports/adapters):
+## Architecture & Modules
+The project is modularized using Maven and follows ports-and-adapters (Clean Architecture):
 
-- acme-bank-core — domínio e use cases
-- acme-bank-infra-persistence-jpa — adapter JPA/Hibernate
-- acme-bank-app-rest-api — aplicação Spring Boot (controllers + presenters)
+- acme-bank-core — domain and use cases
+- acme-bank-infra-persistence-jpa — JPA/Hibernate adapter
+- acme-bank-app-rest-api — Spring Boot application (controllers + presenters)
 
-Arquitetura: controllers (adapters de entrada) → use cases (aplicação) → portas (interfaces) → adaptadores/infraestrutura (JPA) → presenters (adapters de saída para HTTP).
+Flow: controllers (input adapters) → use cases (application) → ports (interfaces) → adapters/infra (JPA) → presenters (HTTP output).
 
-Configuração de wiring (use cases, adapters) em:
+Wiring/configuration is under:
 - acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/config
 
 ---
 
-## Camadas e Responsabilidades
-- Domain: Entidades imutáveis (records) que representam Account e AccountTransaction.
-- Use Cases: Regras de aplicação (CreateAccount, Deposit, Withdraw, GetAccountStatement).
-- Ports: Interfaces que definem operações de persistência e transação.
+## Layers and Responsibilities
+- Domain: immutable records representing Account and AccountTransaction.
+- Use Cases: application rules (CreateAccount, Deposit, Withdraw, GetAccountStatement).
+- Ports: interfaces for persistence and transactions.
 - Adapters:
-  - Persistence: AccountEntity, TransactionEntity, AccountRepository, AccountEntityGatewayAdapter.
-  - Web: Controllers e Presenters que expõem HTTP e convertem para ViewModel.
+  - Persistence: JPA entities, repositories, gateway adapter.
+  - Web: controllers expose HTTP; presenters convert use case outputs to HTTP responses.
 
 ---
 
-## Modelos de Domínio
-Principais classes/records:
+## Domain Models
+Main domain types:
 - acme-bank-core/src/main/java/dev/giba/acmebank/domain/entity/Account.java
 - acme-bank-core/src/main/java/dev/giba/acmebank/domain/entity/AccountTransaction.java
-- acme-bank-core/.../TransactionType.java
-- Porta: acme-bank-core/src/main/java/dev/giba/acmebank/domain/gateway/AccountEntityGateway.java
+- TransactionType enum and domain gateway interfaces.
 
 ---
 
-## Casos de Uso (Use Cases)
-Principais use cases:
+## Use Cases
+Primary use cases:
 - CreateAccountUseCase
 - DepositUseCase
 - WithdrawUseCase
 - GetAccountStatementUseCase
 
-Localização: acme-bank-core/src/main/java/dev/giba/acmebank/application/usecase
+Located at:
+- acme-bank-core/src/main/java/dev/giba/acmebank/application/usecase
 
-Padrão: validação de entrada → execução dentro de uma Transaction/ReadOnlyTransaction → resultado entregue a um Presenter.
+Pattern: input validation → execute inside Transaction/ReadOnlyTransaction → deliver result to Presenter.
 
 ---
 
-## API REST (endpoints)
-Implementação em acme-bank-app-rest-api (controllers + presenters).
+## REST API (endpoints)
+Implemented in acme-bank-app-rest-api (controllers + presenters).
 
-Endpoints atuais (exemplos):
+Current endpoints:
 - POST /api/accounts
   - Controller: CreateAccountController
-  - Payload: atualmente usa request param `accountNumber` (recomendado migrar para JSON)
+  - Currently accepts `accountNumber` as request param (recommend moving to JSON)
 - POST /api/accounts/{accountNumber}/deposit
   - Controller: DepositController
   - Param: amount (BigDecimal)
@@ -92,119 +83,117 @@ Endpoints atuais (exemplos):
 - GET /api/accounts/{accountNumber}/statement
   - Controller: GetAccountStatementController
 
-Formato de resposta: ViewModel (acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/view/ViewModel.java). Presenters escrevem diretamente no HttpServletResponse.
+Responses use a ViewModel and presenters write directly to HttpServletResponse.
 
-Recomendações:
-- Migrar para DTOs via `@RequestBody` com `@Valid`.
-- Retornar `ResponseEntity` do controller para clareza em status e headers (e.g., 201 Created).
-
----
-
-## Persistência e Infraestrutura
-- Entities JPA:
-  - acme-bank-infra-persistence-jpa/src/main/java/dev/giba/acmebank/infra/persistence/jpa/entity
-- Repositório:
-  - AccountRepository (findByNumber, findByNumberForUpdate com pessimistic lock)
-- Adapter:
-  - AccountEntityGatewayAdapter — converte domain ↔ entity.
-- Configuração JPA e properties localizados nos módulos relevantes.
+Recommendations:
+- Migrate to DTOs with `@RequestBody` + `@Valid`.
+- Prefer controllers returning `ResponseEntity` for clear status handling (e.g., 201 Created).
 
 ---
 
-## Transações e Concorrência
-- TransactionImpl e ReadOnlyTransactionImpl usam @Transactional (infração jpa module).
-- Uso de pessimistic locking para operações de escrita críticas (findByNumberForUpdate).
-- Conceito: garantir atomicidade nas atualizações de saldo em alto throughput.
-
-Boas práticas:
-- Testar cenários concorrentes com integração (H2 ou teste contêiner).
-- Evitar longas transações; manter operações pequenas e idempotentes quando possível.
+## Persistence & Infrastructure
+- JPA entities and repositories are in:
+  - acme-bank-infra-persistence-jpa/src/main/java/dev/giba/acmebank/infra/persistence/jpa
+- AccountRepository provides findByNumber and findByNumberForUpdate (pessimistic lock).
+- AccountEntityGatewayAdapter maps between domain and entity.
+- Transaction implementations (TransactionImpl, ReadOnlyTransactionImpl) integrate with Spring `@Transactional`.
 
 ---
 
-## Validação e Tratamento de Erros (recomendações)
-Observações atuais:
-- Controllers aceitam parametros via @RequestParam e não aplicam validação Bean Validation completa.
-- Presenters escrevem diretamente no HttpServletResponse e BasePresenter relança RuntimeException em IOExceptions.
+## Transactions & Concurrency
+- Write and read transactions use Spring `@Transactional`.
+- Pessimistic locking is used for critical write operations (findByNumberForUpdate).
+- Design goal: maintain atomicity for balance updates under high concurrency.
 
-Sugestões:
-- Criar DTOs com javax.validation (jakarta.validation) — ex.: CreateAccountDto { @NotBlank accountNumber } / AmountDto { @NotNull @DecimalMin("0.01") BigDecimal amount }.
-- Usar `@Valid` nos controllers e `@ControllerAdvice` para mapear erros de validação/exceções de negócio para respostas HTTP consistentes.
-- Evitar relançar RuntimeException em camadas web; logar e retornar 500 com mensagem amigável.
+Best practices:
+- Keep transactions short.
+- Add concurrency integration tests (H2 or testcontainers).
+- Consider optimistic strategies for high-contention scenarios if required.
 
 ---
 
-## Execução e Build
+## Validation & Error Handling (recommendations)
+Current observations:
+- Controllers use `@RequestParam` and lack full bean validation.
+- Presenters write responses directly and BasePresenter may rethrow RuntimeException on IO errors.
 
-Requisitos:
+Suggestions:
+- Create DTOs with jakarta.validation annotations (e.g., `@NotBlank`, `@NotNull`, `@DecimalMin`).
+- Use `@Valid` in controllers and a `@ControllerAdvice` to map validation/business exceptions to consistent HTTP responses.
+- Avoid rethrowing raw RuntimeExceptions in web adapters; log and return 500 with friendly message.
+
+---
+
+## Build & Run
+
+Requirements:
 - Java 21+
-- Maven (uso do wrapper)
+- Maven (wrapper included)
 
-Comandos:
+Commands:
 - Build:
   ```
   ./mvnw clean install -DskipTests
   ```
-- Rodar módulo web:
+- Run REST module:
   ```
   ./mvnw -pl acme-bank-app-rest-api -am spring-boot:run
   ```
 
-Exemplos curl (recomenda-se migrar para JSON-based payloads):
-- Criar conta:
+Example curl (consider migrating to JSON payloads):
+- Create account:
   ```
   curl --location 'http://localhost:8080/api/accounts' --form 'accountNumber="<accountNumber>"'
   ```
-- Depositar:
+- Deposit:
   ```
   curl --location 'http://localhost:8080/api/accounts/<accountNumber>/deposit' --form 'amount="<amount>"'
   ```
-- Sacar:
+- Withdraw:
   ```
   curl --location 'http://localhost:8080/api/accounts/<accountNumber>/withdraw' --form 'amount="<amount>"'
   ```
-- Extrato:
+- Statement:
   ```
   curl --location 'http://localhost:8080/api/accounts/<accountNumber>/statement'
   ```
 
 ---
 
-## Testes
-Stack: JUnit 5, Spring Test, Mockito. Existem testes unitários e de integração (H2).
+## Tests
+Testing stack: JUnit 5, Spring Test, Mockito. Includes unit and integration tests.
 
-Executar todos os testes:
+Run tests:
 ```
 ./mvnw test
 ```
 
-Recomenda-se:
-- Adicionar testes de integração para endpoints (MockMvc / WebTestClient).
-- Testes de concorrência para operações de transferência/depósito/saque.
+Recommendations:
+- Add integration tests for HTTP endpoints (MockMvc / WebTestClient).
+- Add concurrency tests for deposit/withdraw workflows.
 
 ---
 
-## Contribuição
-- Siga o estilo de Clean Architecture do projeto.
-- Execute `./mvnw test` antes de abrir PR.
-- Documente mudanças de API e contratos (OpenAPI/springdoc recomendado).
-- Adicione testes cobrindo novos comportamentos.
+## Contribution
+- Follow the project's Clean Architecture approach.
+- Run `./mvnw test` before submitting PRs.
+- Document API changes (consider adding OpenAPI/springdoc).
+- Include tests for new behaviors.
 
 ---
 
-## Licença
-MIT License — ver arquivo LICENSE / README.md para detalhes.
+## License
+MIT License — see LICENSE and README.md for details.
 
 ---
 
-## Links rápidos (arquivos importantes)
+## Quick Links
 - README: README.md
-- Classe principal (REST API): acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/AcmeBankRestApi.java
+- Main class (REST API): acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/AcmeBankRestApi.java
 - Controllers: acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/controller
 - Presenters: acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/presenter
 - ViewModel: acme-bank-app-rest-api/src/main/java/dev/giba/acmebank/view/ViewModel.java
 - Use cases: acme-bank-core/src/main/java/dev/giba/acmebank/application/usecase
 - Domain entities: acme-bank-core/src/main/java/dev/giba/acmebank/domain/entity
 - JPA infra: acme-bank-infra-persistence-jpa/src/main/java/dev/giba/acmebank/infra/persistence/jpa
-- Tests: procurar `src/test` em cada módulo
-
+- Tests: check `src/test` in each module
